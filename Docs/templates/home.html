@@ -178,24 +178,50 @@
         }
 
         .dark-mode-toggle {
-            position: fixed;
-            bottom: 20px;
-            /* Distance from the bottom of the viewport */
-            right: 20px;
-            /* Distance from the right of the viewport */
-            padding: 10px 20px;
-            background-color: #007bff;
-            color: #fff;
-            border: none;
-            border-radius: 5px;
+            position: static;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #0b3a67;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            border-radius: 999px;
             cursor: pointer;
-            transition: background-color 0.3s ease;
-            z-index: 1000;
-            /* Ensure the button is above other content */
+            transition: background-color 0.2s ease, transform 0.1s ease, color 0.2s ease;
+        }
+
+        .dark-mode .dark-mode-toggle {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+            color: #e9edf2;
+        }
+
+        .dark-mode-toggle:focus {
+            outline: 2px solid #66a3ff;
+            outline-offset: 2px;
         }
 
         .dark-mode-toggle:hover {
-            background-color: #0056b3;
+            transform: translateY(-1px);
+            background: rgba(255, 255, 255, 1);
+        }
+
+        .dark-mode .dark-mode-toggle:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .dark-mode-toggle .theme-icon {
+            font-size: 16px;
+            width: 16px;
+            text-align: center;
+        }
+
+        @media (max-width: 600px) {
+            .dark-mode-toggle {
+                right: 12px;
+                bottom: 12px;
+            }
         }
                 /*
         nav {
@@ -335,6 +361,47 @@
                 width: 80%;
             }
         }
+        nav .nav-item, nav .dark-mode-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            color: #0b3a67;
+            background: rgba(255, 255, 255, 0.9);
+            text-decoration: none;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            border-radius: 999px;
+            padding: 6px 12px;
+            margin: 6px;
+            font-size: 14px;
+            line-height: 1.2;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            transition: background-color 0.2s ease, transform 0.1s ease, color 0.2s ease, box-shadow 0.2s ease;
+        }
+        nav .nav-item:hover, nav .dark-mode-toggle:hover {
+            background: rgba(255, 255, 255, 1);
+            text-decoration: none;
+            transform: translateY(-1px);
+        }
+        nav .nav-item:focus, nav .dark-mode-toggle:focus {
+            outline: 2px solid #66a3ff;
+            outline-offset: 2px;
+            text-decoration: none;
+        }
+        .dark-mode nav .nav-item, .dark-mode nav .dark-mode-toggle {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+            color: #e9edf2;
+        }
+        .dark-mode nav .nav-item:hover, .dark-mode nav .dark-mode-toggle:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        /* Toggle uses same pill style as other buttons, plus small click animation */
+        .dark-mode-toggle .theme-icon { transition: transform 0.25s ease; }
+        .dark-mode-toggle.toggling { transform: translateY(0) scale(0.98); box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+        @keyframes ddh-icon-rotate { from { transform: rotate(0deg); } to { transform: rotate(180deg); } }
     </style>
 </head>
 
@@ -366,6 +433,10 @@
             <a href="{% url 'languages' %}" class="nav-item">Languages</a>
             <a href="{% url 'about' %}" class="nav-item">About</a>
             <a href="{% url 'contact' %}" class="nav-item">Contact</a>
+            <button id="theme-toggle" class="nav-item dark-mode-toggle" aria-pressed="false" role="switch" aria-label="Toggle dark mode" title="Toggle dark mode (Alt+D)">
+                <span class="theme-icon fa-regular fa-moon" aria-hidden="true"></span>
+                <span class="theme-label">Dark mode</span>
+            </button>
         </div>
     </nav>
     <!-- <header>
@@ -467,20 +538,73 @@
         <p><a href="#">Privacy Policy</a> | <a href="#">Terms of Service</a></p>
     </footer>
 
-    <button class="dark-mode-toggle" onclick="toggleDarkMode()">Dark Mode</button>
-
     <script>
-        // Toggle dark mode function
-        function toggleDarkMode() {
-            let text = document.querySelector('.dark-mode-toggle').textContent;
-            if (text === 'Dark Mode') {
-                document.querySelector('.dark-mode-toggle').textContent = 'Light Mode';
-                document.body.classList.toggle('dark-mode');
-            } else {
-                document.querySelector('.dark-mode-toggle').textContent = 'Dark Mode';
-                document.body.classList.toggle('dark-mode');
+        (function () {
+            const STORAGE_KEY = 'ddh_theme'; // 'dark' | 'light'
+            const toggle = document.getElementById('theme-toggle');
+
+            function applyTheme(theme) {
+                const isDark = theme === 'dark';
+                document.body.classList.toggle('dark-mode', isDark);
+                toggle.setAttribute('aria-pressed', String(isDark));
+                const icon = toggle.querySelector('.theme-icon');
+                const label = toggle.querySelector('.theme-label');
+                if (isDark) {
+                    icon.classList.remove('fa-moon');
+                    icon.classList.add('fa-sun');
+                    label.textContent = 'Light mode';
+                } else {
+                    icon.classList.remove('fa-sun');
+                    icon.classList.add('fa-moon');
+                    label.textContent = 'Dark mode';
+                }
             }
-        }
+
+            function getPreferredTheme() {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved === 'dark' || saved === 'light') return saved;
+                const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                return prefersDark ? 'dark' : 'light';
+            }
+
+            function setTheme(theme) {
+                localStorage.setItem(STORAGE_KEY, theme);
+                applyTheme(theme);
+            }
+
+            // Initialize on load
+            const initial = getPreferredTheme();
+            applyTheme(initial);
+
+            // Toggle on click
+            toggle.addEventListener('click', function () {
+                const next = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
+                // brief press + icon animation
+                toggle.classList.add('toggling');
+                setTimeout(() => toggle.classList.remove('toggling'), 220);
+                setTheme(next);
+            });
+
+            // Keyboard shortcut Alt + D
+            document.addEventListener('keydown', function (e) {
+                if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+                    e.preventDefault();
+                    const next = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
+                    setTheme(next);
+                }
+            });
+
+            // Respond to system theme change if user hasn't explicitly chosen
+            if (window.matchMedia) {
+                const media = window.matchMedia('(prefers-color-scheme: dark)');
+                media.addEventListener && media.addEventListener('change', (ev) => {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (!saved) {
+                        applyTheme(ev.matches ? 'dark' : 'light');
+                    }
+                });
+            }
+        })();
     </script>
     <script>
         const words = ["Web Development!", "Data Science!", "Artificial Intelligence!", "Open Source!", "Machine Learning!"];
